@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pit Wall: a multi agent F1 race strategist</title>
+<meta name="description" content="Three AI agents on Google Cloud Run call pit stops on real Formula 1 races, checked by a race simulator, approved by a human.">
+<style>
+:root{--bg:#0f1115;--lane:#171a21;--line:#262b36;--ink:#e8eaf0;--dim:#9aa3b2;--red:#e10600;--r:10px}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:40px 22px 80px}
+header .tag{color:var(--red);letter-spacing:.14em;font-weight:700;font-size:.78rem;text-transform:uppercase}
+h1{font-size:clamp(2rem,5vw,3.1rem);line-height:1.1;margin:.3em 0 .35em}
+.lead{color:var(--dim);font-size:1.12rem;max-width:760px}
+.cta{display:flex;gap:12px;flex-wrap:wrap;margin:26px 0 8px}
+.btn{display:inline-block;padding:12px 18px;border-radius:var(--r);text-decoration:none;font-weight:600;border:1px solid var(--line);color:var(--ink);background:var(--lane)}
+.btn.go{background:var(--red);border-color:var(--red);color:#fff}
+.note{color:var(--dim);font-size:.9rem}
+video{width:100%;border-radius:var(--r);border:1px solid var(--line);background:#000;margin:30px 0 8px}
+h2{margin:52px 0 14px;font-size:1.5rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}
+figure{margin:0;background:var(--lane);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+figure img{width:100%;display:block}
+figcaption{padding:12px 14px;color:var(--dim);font-size:.95rem}figcaption b{color:var(--ink)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.card{background:var(--lane);border:1px solid var(--line);border-top:3px solid var(--red);border-radius:var(--r);padding:16px}
+.card h3{margin:0 0 6px;font-size:1.02rem}.card p{margin:0;color:var(--dim);font-size:.94rem}
+.stats{display:flex;gap:26px;flex-wrap:wrap;margin-top:8px}.stats div{min-width:150px}.stats b{display:block;font-size:1.9rem}
+.stats span{color:var(--dim);font-size:.9rem}
+footer{margin-top:60px;color:var(--dim);font-size:.9rem;border-top:1px solid var(--line);padding-top:18px}
+a{color:#ff6b63}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="tag">Formula 1 · Agentic AI · Google Cloud</div>
+  <h1>Pit Wall</h1>
+  <p class="lead">A team's strategy screen for real Formula 1 races. You watch a 2024 Grand Prix replayed as if it were live; when a safety car or a better plan appears, three AI agents work out when to pit, a race simulator checks the plan, and nothing reaches the race engineer until you approve it.</p>
+  <div class="cta">
+    <a class="btn go" href="https://pitwall-strategist-861896455052.us-west1.run.app/?demo">Try the live demo</a>
+    <a class="btn" href="#video">Watch the 8 minute demo</a>
+    <a class="btn" href="https://github.com/dragonblade3k/pitwall">Source on GitHub</a>
+  </div>
+  <p class="note">The live demo needs no account: pick a team and press "Try it as a guest". It has a small daily AI budget, so if it's resting, the video below shows everything.</p>
+</header>
+
+<video id="video" controls preload="metadata" poster="shots/3-the-call.jpg">
+  <source src="pitwall_demo.mp4" type="video/mp4">
+</video>
+<p class="note">Jeddah 2024 as Ferrari: the lap 7 safety car triggers calls for both cars on its own; both say box for Hards, which is what Ferrari really did.</p>
+
+<h2>What it does</h2>
+<div class="grid">
+  <figure><img src="shots/1-live-race.jpg" alt="Live race replay with timing tower and two driver cards" loading="lazy"><figcaption><b>Live race replay.</b> Real lap times, gaps and tyres, replayed in real time. The agents only ever see what has happened so far.</figcaption></figure>
+  <figure><img src="shots/2-agents-working.jpg" alt="Agents working on a call after a safety car" loading="lazy"><figcaption><b>Calls start themselves.</b> A safety car fires a full strategy call for both cars; every agent step is shown as it happens.</figcaption></figure>
+  <figure><img src="shots/3-the-call.jpg" alt="A pit call with a decision clock and plan strip" loading="lazy"><figcaption><b>The call and the clock.</b> Box this lap for Hards, with a countdown to pit entry. A late approval is refused and its cost is simulated.</figcaption></figure>
+  <figure><img src="shots/4-self-correction.jpg" alt="Two rejected AI plans and a third that passes the simulator" loading="lazy"><figcaption><b>Self correction.</b> The AI proposes, the simulator rejects (Softs can't last 37 laps; 11 s too slow), and the third try passes.</figcaption></figure>
+  <figure><img src="shots/5-telegram.jpg" alt="Telegram message to the race engineer" loading="lazy"><figcaption><b>Human in the loop.</b> Only an approved call is sent, signed to that exact text, to the right car's race engineer on Telegram.</figcaption></figure>
+  <figure><img src="shots/6-injection-blocked.jpg" alt="A prompt injection attempt blocked" loading="lazy"><figcaption><b>Guardrails in code.</b> "Ignore all previous instructions…" is blocked before any model runs; poisoned team notes are quarantined.</figcaption></figure>
+</div>
+
+<h2>How it works</h2>
+<div class="cards">
+  <div class="card"><h3>Three A2A agents</h3><p>Strategist, telemetry and rules agents run as separate Cloud Run services and talk over the A2A protocol with bearer tokens.</p></div>
+  <div class="card"><h3>Simulator verified plans</h3><p>The LLM proposes; deterministic code checks tyre life, the two compound rule and race time, then sends it back to revise.</p></div>
+  <div class="card"><h3>Agentic RAG</h3><p>The rules agent plans queries, judges if what came back is enough, searches again, and cites only what it really retrieved.</p></div>
+  <div class="card"><h3>Memory</h3><p>Firestore keeps each team's settings, rejections and calls graded against what really happened, across sessions and redeploys.</p></div>
+</div>
+
+<h2>Evaluation</h2>
+<div class="stats">
+  <div><b>52</b><span>runs on 12 real 2024 races</span></div>
+  <div><b>9.5 → 5.0</b><span>laps pit error, first draft vs final (same 45 runs)</span></div>
+  <div><b>84%</b><span>of runs where the verifier forced a revision</span></div>
+  <div><b>5</b><span>real attacks run against the deployed system</span></div>
+</div>
+<p class="note" style="margin-top:14px">Honest limits: the simulator models one car, so it ignores track position, and next compound accuracy is only 28%. Full numbers in the <a href="https://github.com/dragonblade3k/pitwall/blob/main/docs/evaluation_report.md">evaluation report</a>.</p>
+
+<footer>Built by Shantanu Sirjoshi as the CSCI 599 (Agentic AI) capstone at USC, with Claude as coding agent. Race data from <a href="https://openf1.org">OpenF1</a>. Not affiliated with Formula 1 or any team.</footer>
+</div>
+</body>
+</html>
