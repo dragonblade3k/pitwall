@@ -2,7 +2,7 @@
 
 CSCI 599 Assignment 4 (capstone), Shantanu Sirjoshi, solo.
 
-**Try it:** [live demo](https://pitwall-strategist-861896455052.us-west1.run.app/?demo) (pick a team, press "Try it as a guest", no account needed) · [8 minute video and screenshots](https://dragonblade3k.github.io/pitwall/)
+**Try it:** [live demo](https://pitwall-strategist-861896455052.us-west1.run.app/?demo) (pick a team, press "Try it as a guest", no account needed) · [8 minute video and screenshots](https://shantanusirjoshi.com/pitwall/)
 
 ### Public demo and cost controls
 
