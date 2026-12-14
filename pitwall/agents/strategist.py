@@ -87,7 +87,7 @@ async def run_strategy(run_id: str, req: dict, user: str = "default") -> dict:
     t_start = time.time()
     st_ = store()
     st_.set("runs", run_id, {"request": req, "user": user, "status": "running", "created_at": now(),
-                              "updated_at": now(), "trace": []})
+                              "updated_at": now(), "trace": []}, merge=True)   # merge keeps a guest run's expires_at
     try:
         profile = get_profile(user)
         tr.add("memory", "profile_loaded", favorite_driver=profile["favorite_driver"], risk=profile["risk"],
