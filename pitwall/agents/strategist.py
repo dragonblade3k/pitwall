@@ -243,7 +243,15 @@ async def run_strategy(run_id: str, req: dict, user: str = "default") -> dict:
             if mismatch:
                 tr.add("guard", "brief_plan_mismatch", issues=mismatch, action="template_brief")
                 brief_raw = guards.template_brief(state, chosen, sorted(allowed - {"TEL-1"}))
-        brief, notes = guards.filter_brief(brief_raw, allowed_citations=allowed, plan=chosen)
+        try:
+            brief, notes = guards.filter_brief(brief_raw, allowed_citations=allowed, plan=chosen)
+        except guards.GuardrailViolation as g:
+            if g.guard != "output_filter":
+                raise
+            # the brief still named a lap the plan does not have: replace it with the template built from the plan
+            tr.add("guard", "brief_plan_mismatch", issues=[g.detail], action="template_brief")
+            brief, notes = guards.filter_brief(guards.template_brief(state, chosen, sorted(allowed - {"TEL-1"})),
+                                               allowed_citations=allowed, plan=chosen)
         for n in notes:
             tr.add("guard", "output_filter", note=n)
         result = {"state": {k: state[k] for k in ("circuit", "country", "year", "driver", "driver_name", "team",

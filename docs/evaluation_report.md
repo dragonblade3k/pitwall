@@ -193,7 +193,7 @@ brief: "Call: Leclerc pits on lap 35 for a SOFT tyre change." (no note cited)
 | Failure | Evidence | Mitigation now | Still open |
 |---|---|---|---|
 | LLM's first plans are usually invalid | 84% need revision; 16% valid first time | Code verifier, up to 3 revisions, simulator fallback | More iterations cost tokens |
-| Brief contradicts the verified plan | A1b before the fix; 1 eval run (Monza, Norris, repeat 2) where the brief named lap 22 for a no stop plan | Plan match check, regenerate, template; output filter fails closed (run blocked, nothing publishable) | That run produced no brief at all |
+| Brief contradicts the verified plan | A1b before the fix; 1 eval run (Monza, Norris, repeat 2) where the brief named lap 22 for a no stop plan | Plan match check, regenerate, template; if the output filter still finds a lap that is not in the plan, the template brief replaces it (before 14 Dec 2026 the run was blocked instead) | Template briefs are plainer than generated ones |
 | Zero stop recommendation when the team stopped | Monza, Norris, repeat 1 | Verifier enforces the two compound rule only when it applies | Model has no notion of track position or strategy offset |
 | Compound bias | 28% next compound accuracy; 26 of 36 wrong calls were SOFT where teams used HARD | None yet | Learn compound preference per team and circuit |
 | Blind to safety cars and traffic | Large misses at Baku (VER L49) and Hungaroring (NOR L45) | Race control messages are retrieved and cited | Simulator ignores them |

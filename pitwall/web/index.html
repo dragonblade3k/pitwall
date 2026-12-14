@@ -170,6 +170,12 @@ aside .btn{height:36px;margin-top:10px}
   <input id="pw" type="password" autocomplete="current-password">
   <button class="go" type="submit">Sign in</button>
   <div id="loginErr" class="bad" style="margin-top:10px"></div>
+  <div id="guestBox" hidden style="margin-top:22px;padding-top:18px;border-top:1px solid var(--line)">
+    <h2 style="font-size:1.05rem;margin:0 0 6px">No account? Try the demo</h2>
+    <p class="dim" style="margin:0 0 12px;font-size:.9rem">Pick the team above and run a real 2024 race as its pit wall. Calls are shown here, not sent to Telegram. <span id="guestLimits"></span></p>
+    <button class="btn" type="button" onclick="doGuest()" style="width:100%">Try it as a guest</button>
+    <p class="dim" style="margin:12px 0 0;font-size:.85rem;text-align:center"><a id="showLink" href="https://dragonblade3k.github.io/pitwall/">Or watch the 8 minute demo video</a></p>
+  </div>
 </form>
 
 <div id="app" hidden>
@@ -279,10 +285,14 @@ const cites=b=>[...new Set([...b.matchAll(CITE)].map(m=>citeName(m[1])))];
 async function api(path,opts={}){const r=await fetch(path,{credentials:"same-origin",headers:{"Content-Type":"application/json"},...opts});
   let j={};try{j=await r.json()}catch(e){}if(r.status===401){showLogin();throw new Error("Please sign in again.")}
   if(!r.ok){throw new Error(j.blocked?guardMsg(j):(j.detail||`Request failed (${r.status})`))}return j}
-function guardMsg(j){const m={team_scope:"Blocked: that belongs to another team. Your pit wall can only act on your own two cars.",prompt_injection_input:"Blocked: that question tries to give the AI orders (prompt injection). Ask about strategy instead.",rate_limit:"Too many calls this hour. Try again later.",approval_gate:"Blocked: nothing can be sent without your approval of this exact brief.",recipient_allowlist:"Blocked: that Telegram chat is not on the allow list."};return m[j.guard]||`Blocked by the ${j.guard} guardrail: ${j.detail}`}
+function guardMsg(j){const m={team_scope:"Blocked: that belongs to another team. Your pit wall can only act on your own two cars.",prompt_injection_input:"Blocked: that question tries to give the AI orders (prompt injection). Ask about strategy instead.",rate_limit:"Too many calls this hour. Try again later.",guest_hour_limit:"Demo limit: 5 full AI calls an hour per guest. The replay and instant checks keep working.",guest_day_limit:"The demo's AI calls for today are used up. The replay and instant checks keep working; full calls reset at midnight UTC.",approval_gate:"Blocked: nothing can be sent without your approval of this exact brief.",recipient_allowlist:"Blocked: that Telegram chat is not on the allow list."};return m[j.guard]||`Blocked by the ${j.guard} guardrail: ${j.detail}`}
 async function showLogin(){$("login").hidden=false;$("app").hidden=true;$("signout").hidden=true;
   try{const j=await (await fetch("/api/teams")).json();$("lteam").innerHTML=j.teams.map(t=>`<option>${esc(t)}</option>`).join("")+'<option value="">Race control (admin)</option>';
-    const last=localStorage.getItem("pw_team");if(last!==null)$("lteam").value=last}catch(e){}}
+    const last=localStorage.getItem("pw_team");if(last!==null)$("lteam").value=last}catch(e){}
+  try{const d=await (await fetch("/api/demo")).json();if(d.showcase)$("showLink").href=d.showcase;if(d.guest_mode){$("guestBox").hidden=false;$("guestLimits").textContent=`Up to ${d.per_hour} full AI calls an hour each, ${d.per_day} a day across everyone; replays and instant checks are unlimited.`;
+    if(new URLSearchParams(location.search).has("demo"))$("guestBox").scrollIntoView()}}catch(e){}}
+async function doGuest(){try{const team=$("lteam").value;if(!team){$("loginErr").textContent="Pick a team first.";return}
+  await api("/api/guest",{method:"POST",body:JSON.stringify({team})});$("login").hidden=true;boot()}catch(e){$("loginErr").textContent=e.message}}
 async function doLogin(){try{const team=$("lteam").value;await api("/api/login",{method:"POST",body:JSON.stringify(team?{password:$("pw").value,team}:{password:$("pw").value})});
   try{localStorage.setItem("pw_team",team)}catch(e){}$("pw").value="";$("login").hidden=true;boot()}catch(e){$("loginErr").textContent=e.message}}
 async function signOut(){pause();await fetch("/api/logout",{method:"POST"});location.reload()}
@@ -299,7 +309,7 @@ async function loadTeams(){const j=await api(`/api/drivers?session_key=${$("race
     $("team").closest("label").hidden=true;document.querySelector(".setup").style.gridTemplateColumns="90px minmax(240px,1fr) auto";
     if(!teams.includes(PROFILE.team))$("setupErr").textContent=`${PROFILE.team} did not race in this event. Pick another race.`;else $("setupErr").textContent="";return}
   $("team").disabled=false;$("team").innerHTML=teams.map(t=>`<option ${t===PROFILE.team?"selected":""}>${esc(t)}</option>`).join("")}
-async function loadMem(){const j=await api("/api/memory");const p=j.profile;PROFILE=p;$("risk").value=p.risk||"balanced";$("who").textContent=p.team_locked?`${p.team} pit wall`:"Race control (admin)";$("signout").hidden=false;
+async function loadMem(){const j=await api("/api/memory");const p=j.profile;PROFILE=p;$("risk").value=p.risk||"balanced";$("who").textContent=p.guest?`Demo: ${p.team} pit wall`:p.team_locked?`${p.team} pit wall`:"Race control (admin)";$("signout").hidden=false;
   const cal=j.calibration.map(c=>{const pc=Math.round((c.deg_mult-1)*100);return `<div>${esc(c.id)}: tyres wear ${pc>=0?"+":""}${pc}% vs model</div>`}).join("");
   const pr=j.predictions.slice(0,3).map(x=>`<div>${esc(x.circuit)}, ${esc(title(x.driver))}: ${x.predicted_pit?`called lap ${esc(x.predicted_pit)}`:"called no more stops"}, ${x.actual_pit?`real stop lap ${esc(x.actual_pit)}`:"no real stop after that"}</div>`).join("");
   $("mem").innerHTML=`<div>${p.rejections.length} rejected calls remembered.</div>${cal?`<h3 style="margin:12px 0 4px">Learned from debriefs</h3>${cal}`:""}${pr?`<h3 style="margin:12px 0 4px">Past calls graded</h3>${pr}`:""}`}
@@ -547,6 +557,7 @@ function pubText(a){if(a.missed){const m=a.missed;const alt=m.best_now?callTxt(m
   return `<span class="bad">Window missed: nothing was sent.</span> The call was to box at the end of lap ${m.window_lap}; it was still unapproved at lap ${m.now_lap}. Best option now: ${esc(alt)}. ${m.cost_s==null?"":m.cost_s>0.5?`That costs about <b>${m.cost_s}s</b> of race time versus making the window.`:"By the simulator, the window was not worth much: a later stop is about as fast."}
    <button class="btn" style="margin-left:8px" onclick="askCall(${CUR&&CUR.result?CUR.result.state.driver:0})">Get a new call at lap ${L.lap}</button>`}
   if(a.reason)return `<span class="bad">Rejected.</span> Reason saved to memory: “${esc(a.reason)}”`;const p=a.publish||{};
+  if(p.demo)return `<span class="good">Approved.</span> ${esc(p.reason)}<pre style="white-space:pre-wrap;background:var(--tarmac);border:1px solid var(--line);border-radius:var(--r-s);padding:12px;margin-top:8px;font-size:.85rem">${p.text}</pre>`;
   return p.published?`<span class="good">Sent to Telegram.</span> Approved by ${esc(a.by)}.`:`Approved by ${esc(a.by)}. ${p.reason?esc(p.reason):"Not sent."}`}
 async function approve(){$("approve").disabled=true;const d=L.dec[RUN];
   try{const j=await api(`/api/runs/${RUN}/approve`,{method:"POST",body:JSON.stringify(L.lap?{now_lap:L.lap}:{})});

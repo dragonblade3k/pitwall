@@ -3,6 +3,7 @@
   strategist  web UI + orchestrator (calls the other two over A2A)
   telemetry   A2A telemetry analyst
   rules       A2A rules and knowledge analyst
+  cutoff      budget listener: takes the public site offline when the monthly budget is spent
   all         local development: all three in one process tree on ports 8100-8102
 """
 import multiprocessing
@@ -20,6 +21,9 @@ def _app_for(role: str):
     if role == "rules":
         from .agents.rules import app
         return app()
+    if role == "cutoff":
+        from .ops.cutoff import app
+        return app
     from .web.app import app
     return app
 

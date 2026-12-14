@@ -57,5 +57,12 @@ APPROVAL_SECRET = _env("APPROVAL_SECRET", A2A_TOKEN or "dev-only-secret")
 
 # Guardrail limits
 MAX_RUNS_PER_HOUR = int(_env("MAX_RUNS_PER_HOUR", "20"))
+# Public demo: anyone can open a guest pit wall. Guests never publish to Telegram, their data expires,
+# and their full AI calls are capped per guest and across all guests per day (the only part that uses LLM quota).
+GUEST_MODE = _env("GUEST_MODE", "1") == "1"
+GUEST_RUNS_PER_HOUR = int(_env("GUEST_RUNS_PER_HOUR", "5"))
+GUEST_RUNS_PER_DAY = int(_env("GUEST_RUNS_PER_DAY", "50"))
+GUEST_TTL_DAYS = int(_env("GUEST_TTL_DAYS", "2"))
+SHOWCASE_URL = _env("SHOWCASE_URL", "https://dragonblade3k.github.io/pitwall/")
 MAX_PLAN_ITERATIONS = int(_env("MAX_PLAN_ITERATIONS", "3"))
 MAX_RAG_ROUNDS = int(_env("MAX_RAG_ROUNDS", "3"))

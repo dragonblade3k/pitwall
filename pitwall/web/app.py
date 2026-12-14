@@ -8,18 +8,19 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import hmac
+import secrets
 import os
 import re
 import time
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, Response
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field, field_validator
 
 from ..agents import publisher, strategist
 from ..common import config, guards
 from ..common.a2a_util import call_agent
-from ..common.store import now, rate_limit, store
+from ..common.store import expires_at, guest_limit, now, rate_limit, store
 
 app = FastAPI(title="Pit Wall", docs_url=None, redoc_url=None)
 HERE = os.path.dirname(__file__)
@@ -53,11 +54,25 @@ def team_slug(team: str) -> str:
     return "team_" + re.sub(r"[^a-z0-9]+", "_", team.lower()).strip("_")[:30]
 
 
+GUEST_SEP = "~g"
+
+
+def is_guest(user: str) -> bool:
+    """Public demo sessions: team_<slug>~g<random>. Each guest is its own sandbox, walled off like a team."""
+    return GUEST_SEP in str(user)
+
+
+def _ttl(user: str) -> dict:
+    """Guest data carries an expiry; a Firestore TTL policy deletes it."""
+    return {"expires_at": expires_at(config.GUEST_TTL_DAYS)} if is_guest(user) else {}
+
+
 def team_of(user: str) -> str | None:
     """Display name of the team a session belongs to; None for race control (admin)."""
     if not str(user).startswith("team_"):
         return None
-    return next((t for t in config.TEAM_PASSWORDS if team_slug(t) == user), None) or "?"
+    base = str(user).split(GUEST_SEP)[0]
+    return next((t for t in config.TEAM_PASSWORDS if team_slug(t) == base), None) or "?"
 
 
 def _own(r: dict, user: str) -> None:
@@ -115,6 +130,31 @@ async def _guard_handler(_req, exc: guards.GuardrailViolation):
     return JSONResponse({"blocked": True, "guard": exc.guard, "detail": exc.detail}, status_code=403)
 
 
+_SHOW = {"at": 0.0, "on": False}
+
+
+def showcase_on() -> bool:
+    """Spend cut off: when the monthly budget is used up, the budget listener sets ops/status.showcase and the
+    site sends visitors to the static showcase (video and screenshots) instead of running anything."""
+    if time.time() - _SHOW["at"] > 60:
+        try:
+            _SHOW["on"] = bool((store().get("ops", "status") or {}).get("showcase"))
+        except Exception:  # noqa: BLE001 - never break the site over the flag
+            pass
+        _SHOW["at"] = time.time()
+    return _SHOW["on"]
+
+
+@app.middleware("http")
+async def _showcase_gate(request: Request, call_next):
+    if showcase_on() and request.url.path not in ("/healthz", "/api/demo"):
+        if request.url.path.startswith("/api/"):
+            return JSONResponse({"detail": "The live demo is resting; see the showcase.", "showcase": config.SHOWCASE_URL},
+                                status_code=503)
+        return RedirectResponse(config.SHOWCASE_URL, status_code=302)
+    return await call_next(request)
+
+
 @app.get("/")
 async def index():
     return FileResponse(os.path.join(HERE, "index.html"))
@@ -147,6 +187,29 @@ async def login(body: Login, response: Response):
     return {"ok": True, "user": user, "team": team_of(user)}
 
 
+class Guest(BaseModel):
+    team: str = Field(max_length=40)
+
+
+@app.post("/api/guest")
+async def guest_login(body: Guest, response: Response):
+    """Public demo: a throwaway pit wall for one team. No password; never publishes; data expires."""
+    if not config.GUEST_MODE:
+        raise HTTPException(404, "demo mode is off")
+    if body.team not in config.TEAM_PASSWORDS:
+        raise HTTPException(400, "unknown team")
+    user = f"{team_slug(body.team)}{GUEST_SEP}{secrets.token_hex(4)}"
+    response.set_cookie(COOKIE, _sign(user), httponly=True, secure=True, samesite="strict", max_age=86400)
+    return {"ok": True, "user": user, "team": team_of(user), "guest": True}
+
+
+@app.get("/api/demo")
+async def demo_info():
+    """Public: whether the guest demo is on and its limits."""
+    return {"guest_mode": config.GUEST_MODE, "per_hour": config.GUEST_RUNS_PER_HOUR, "per_day": config.GUEST_RUNS_PER_DAY,
+            "showcase": config.SHOWCASE_URL, "resting": showcase_on()}
+
+
 @app.post("/api/logout")
 async def logout(response: Response):
     response.delete_cookie(COOKIE)
@@ -173,7 +236,7 @@ async def start_run(body: RunRequest, request: Request, bg: BackgroundTasks):
     user = _user(request)
     q = guards.validate_question(body.question)      # raises GuardrailViolation -> 403
     await _check_driver(user, body.session_key, body.driver)
-    rate_limit(user)
+    guest_limit(user) if is_guest(user) else rate_limit(user)
     run_id = strategist.new_run_id()
     req = {**body.model_dump(), "question": q}
 
@@ -184,7 +247,8 @@ async def start_run(body: RunRequest, request: Request, bg: BackgroundTasks):
             print({"kind": "run_failed", "run": run_id, "error": str(e)}, flush=True)
 
     store().set("runs", run_id, {"request": req, "user": user, "status": "queued", "created_at": now(),
-                                 "updated_at": now(), "trace": []})
+                                 "updated_at": now(), "trace": [],
+                                 **({"expires_at": expires_at(config.GUEST_TTL_DAYS)} if is_guest(user) else {})})
     bg.add_task(_go)
     return {"run_id": run_id}
 
@@ -276,6 +340,14 @@ async def approve(run_id: str, request: Request, body: Decision | None = None):
     meta = {"stops": res["plan"]["stops"], "driver": str(st.get("driver_name", "")).title(), "circuit": st.get("circuit"),
             "year": st.get("year"), "lap": st.get("current_lap"), "total": st.get("total_laps"), "approved_by": user,
             "number": st.get("driver"), "now_lap": now_lap or st.get("current_lap"), "live": res.get("live") or {}}
+    if is_guest(user):
+        # public demo: show what the race engineer would get, but never send it anywhere
+        text, _ = guards.scrub_secrets(publisher.format_message(brief, {**meta, "approved_by": "demo guest"}))
+        result = {"published": False, "demo": True, "text": text,
+                  "reason": "Demo mode: shown here instead of being sent to a real race engineer."}
+        store().set("runs", run_id, {"status": "approved", "approval": {"by": user, "at": now(), "publish": result},
+                                     "updated_at": now()}, merge=True)
+        return {"ok": True, "publish": result}
     chat = None
     try:   # route to the race engineer of this car: car 1 or car 2 of the team in this race
         roster = await call_agent(config.TELEMETRY_URL, "drivers", {"session_key": st.get("session_key")})
@@ -332,13 +404,15 @@ async def debrief(run_id: str, request: Request):
 @app.get("/api/profile")
 async def get_profile(request: Request):
     user = _user(request)
-    return {"user": user, **strategist.get_profile(user), **({"team": team_of(user), "team_locked": True} if team_of(user) else {})}
+    return {"user": user, **strategist.get_profile(user), **({"team": team_of(user), "team_locked": True} if team_of(user) else {}),
+            **({"guest": True, "limits": {"per_hour": config.GUEST_RUNS_PER_HOUR, "per_day": config.GUEST_RUNS_PER_DAY}}
+               if is_guest(user) else {})}
 
 
 @app.post("/api/profile")
 async def set_profile(body: Profile, request: Request):
     user = _user(request)
-    store().set("profiles", user, {**body.model_dump(exclude_unset=True), "updated_at": now()}, merge=True)
+    store().set("profiles", user, {**body.model_dump(exclude_unset=True), "updated_at": now(), **_ttl(user)}, merge=True)
     return {"ok": True}
 
 
@@ -405,7 +479,7 @@ async def save_resume(body: Resume, request: Request):
     cur = (store().get("profiles", user) or {}).get("live") or {}
     if body.saved_at and float(cur.get("saved_at") or 0) > body.saved_at:
         return {"ok": True, "stale": True}      # an older save arriving late never rewinds the race
-    store().set("profiles", user, {"live": body.model_dump(), "updated_at": now()}, merge=True)
+    store().set("profiles", user, {"live": body.model_dump(), "updated_at": now(), **_ttl(user)}, merge=True)
     return {"ok": True}
 
 
@@ -443,6 +517,8 @@ async def memory(request: Request):
     prof = strategist.get_profile(user)
     if team_of(user):
         prof = {**prof, "team": team_of(user), "team_locked": True}
+    if is_guest(user):
+        prof = {**prof, "guest": True}
     preds = store().list("predictions", 40)
     if team_of(user):
         preds = [x for x in preds if x.get("user") == user]
@@ -463,5 +539,6 @@ async def add_note(body: Note, request: Request):
     """Team notes are stored as written (untrusted); the rules agent screens them at retrieval time."""
     user = _user(request)
     nid = f"{int(time.time())}-{user}"
-    store().set("notes", nid, {"title": body.title, "text": body.text, "by": user, "updated_at": now()})
+    store().set("notes", nid, {"title": body.title, "text": body.text, "by": user, "updated_at": now(),
+                               **({"expires_at": expires_at(config.GUEST_TTL_DAYS)} if is_guest(user) else {})})
     return {"ok": True, "id": nid}

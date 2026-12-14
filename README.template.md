@@ -2,6 +2,18 @@
 
 CSCI 599 Assignment 4 (capstone), Shantanu Sirjoshi, solo.
 
+**Try it:** [live demo](https://pitwall-strategist-861896455052.us-west1.run.app/?demo) (pick a team, press "Try it as a guest", no account needed) · [8 minute video and screenshots](https://dragonblade3k.github.io/pitwall/)
+
+### Public demo and cost controls
+
+| Control | Where |
+|---|---|
+| Guest sandboxes: each guest acts as one team, walled off from the real team and other guests; calls are shown on screen, never sent to Telegram | `pitwall/web/app.py` (`guest_login`, `is_guest`, guest branch in `approve`) |
+| AI budget: 5 full calls per guest per hour, 50 per day across all guests (replays and instant checks use no LLM) | `pitwall/common/store.py` (`guest_limit`) |
+| Guest data deletes itself after 2 days (Firestore TTL on `expires_at`) | `deploy/setup-cutoff.ps1` |
+| $5/month budget alert; at 100% the site redirects to the static showcase and runs nothing, at 200% it goes offline | `pitwall/ops/cutoff.py`, `deploy/setup-cutoff.ps1`, test with `deploy/cutoff-test.ps1` |
+| One instance max for the web service | `gcloud run services update pitwall-strategist --max-instances 1` |
+
 Pit Wall is a team's strategy screen for a Formula 1 race. A team signs in, picks a real 2024 race and watches it replay **as if live**, lap by lap with a running race clock. When something happens (safety car, VSC, red flag, rain, or the plan stops being the best), the agents produce a pit call on their own, the head of strategy has until pit entry to approve it, and only then is it sent to that car's race engineer. Three agents, each its own Cloud Run service, coordinate over the **A2A protocol (v1.0, JSON-RPC binding, official `a2a-sdk`)**:
 
 | Agent | Service | Job |

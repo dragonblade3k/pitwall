@@ -114,5 +114,24 @@ def rate_limit(user: str) -> int:
     return n
 
 
+def guest_limit(user: str) -> int:
+    """Public demo budget: a guest's hourly cap, then the shared daily cap across every guest."""
+    from .guards import GuardrailViolation
+    hour = store().incr("ratelimit", f"{user}_{int(time.time() // 3600)}")
+    if hour > config.GUEST_RUNS_PER_HOUR:
+        raise GuardrailViolation("guest_hour_limit", f"demo limit: {config.GUEST_RUNS_PER_HOUR} AI calls per hour")
+    day = store().incr("ratelimit", f"guests_day_{time.strftime('%Y%m%d', time.gmtime())}")
+    if day > config.GUEST_RUNS_PER_DAY:
+        raise GuardrailViolation("guest_day_limit", f"the demo's {config.GUEST_RUNS_PER_DAY} AI calls for today are used up")
+    return day
+
+
+def expires_at(days: int) -> Any:
+    """Expiry stamp for guest data (a Firestore TTL policy deletes it); a plain string in the local JSON store."""
+    import datetime as _dt
+    t = _dt.datetime.now(_dt.timezone.utc) + _dt.timedelta(days=days)
+    return t if config.STORE_BACKEND == "firestore" else t.isoformat()
+
+
 def jsonable(x: Any) -> Any:
     return json.loads(json.dumps(x, default=str))

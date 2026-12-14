@@ -32,3 +32,35 @@ def test_team_cannot_call_another_teams_car(app_mod, monkeypatch):
     asyncio.run(app_mod._check_driver("team_ferrari", 9480, 16))
     with pytest.raises(guards.GuardrailViolation):
         asyncio.run(app_mod._check_driver("team_ferrari", 9480, 1))
+
+
+def test_guest_is_its_own_sandbox(monkeypatch):
+    """Demo guests act as their team but are walled off from the real team account and from each other."""
+    from pitwall.common import config
+    from pitwall.web import app as webapp
+    monkeypatch.setattr(config, "TEAM_PASSWORDS", {"Ferrari": "x"})
+    g = webapp.team_slug("Ferrari") + webapp.GUEST_SEP + "abcd1234"
+    assert webapp.is_guest(g) and webapp.team_of(g) == "Ferrari"
+    assert not webapp.is_guest(webapp.team_slug("Ferrari"))
+    import pytest
+    from pitwall.common.guards import GuardrailViolation
+    with pytest.raises(GuardrailViolation):
+        webapp._own({"user": webapp.team_slug("Ferrari")}, g)
+
+
+def test_guest_daily_cap(monkeypatch):
+    from pitwall.common import config, store as st
+    from pitwall.common.guards import GuardrailViolation
+    counts = {}
+
+    class S:
+        def incr(self, coll, doc, field="n"):
+            counts[doc] = counts.get(doc, 0) + 1
+            return counts[doc]
+    monkeypatch.setattr(st, "store", lambda: S())
+    monkeypatch.setattr(config, "GUEST_RUNS_PER_DAY", 2)
+    st.guest_limit("team_ferrari~ga")
+    st.guest_limit("team_ferrari~gb")
+    import pytest
+    with pytest.raises(GuardrailViolation):
+        st.guest_limit("team_ferrari~gc")
