@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pit Wall</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Titillium+Web:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* Pit Wall design tokens
+   Tarmac and pit lane greys for surfaces; colour comes only from tyre compounds, team colours and flags,
+   the signals a real pit wall reads. One family (Titillium Web), tabular numbers everywhere. */
+:root{
+  --tarmac:#12161c;--lane:#1a2029;--kerb:#232b36;--line:#2c3542;
+  --paper:#edeff2;--dim:#9aa4b2;--faint:#6b7684;
+  --soft:#e8392f;--medium:#f5c431;--hard:#e9ecef;--inter:#3fb66a;--wet:#3a8ee6;
+  --green:#2fa35b;--yellow:#f5c431;--red:#e8392f;--link:#8fb8ff;
+  --r-s:4px;--r-m:8px;
+}
+*{box-sizing:border-box}
+html{font-size:16px}
+body{margin:0;background:var(--tarmac);color:var(--paper);font-family:"Titillium Web",system-ui,sans-serif;font-size:1rem;line-height:1.5;font-variant-numeric:tabular-nums}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+a{color:var(--link)}
+.dim{color:var(--dim)}.faint{color:var(--faint)}.bad{color:#ff7a70}.good{color:#5fd08a}
+[hidden]{display:none!important}
+
+.top{display:flex;align-items:center;gap:16px;padding:12px 28px;border-bottom:1px solid var(--line)}
+.brand{font-weight:700;font-size:1.25rem}
+.brand i{display:inline-block;width:10px;height:22px;margin-right:8px;vertical-align:-4px;background:linear-gradient(var(--soft) 0 33%,var(--medium) 0 66%,var(--hard) 0)}
+.top .who{margin-left:auto;color:var(--dim);font-size:.9rem}
+
+.setup{display:grid;grid-template-columns:90px minmax(240px,1.5fr) minmax(200px,1fr) auto;gap:12px;align-items:end;padding:16px 28px;background:var(--lane);border-bottom:1px solid var(--line)}
+.field span{display:block;font-size:.8rem;color:var(--dim);margin-bottom:4px}
+.field select,.field input{width:100%;height:40px;background:var(--tarmac);border:1px solid var(--line);border-radius:var(--r-s);padding:0 10px}
+.go{height:40px;padding:0 22px;border:0;border-radius:var(--r-s);background:var(--paper);color:var(--tarmac);font-weight:700;cursor:pointer}
+.go:disabled{opacity:.5;cursor:wait}
+.err{color:#ff7a70;font-size:.95rem}
+@media(max-width:900px){.setup{grid-template-columns:1fr 1fr}}
+
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:28px;padding:22px 28px 60px;max-width:1500px;margin:0 auto}
+@media(max-width:1150px){.wrap{grid-template-columns:1fr}}
+section{margin-bottom:28px}
+h2{font-size:1.15rem;font-weight:600;margin:0 0 12px}
+h3{font-size:1rem;font-weight:600;margin:0 0 8px}
+.panel{background:var(--lane);border:1px solid var(--line);border-radius:var(--r-m);padding:20px 22px}
+
+/* race clock */
+.clock{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
+.lapno{font-size:2.2rem;font-weight:700;line-height:1}
+.lapno small{font-size:1rem;color:var(--dim);font-weight:400}
+.flag{padding:4px 12px;border-radius:999px;font-weight:700;font-size:.95rem;background:var(--kerb)}
+.flag.GREEN{color:#5fd08a}.flag.SC,.flag.VSC{background:var(--yellow);color:#1a1a1a}.flag.RED{background:var(--red);color:#fff}
+.ctrls{margin-left:auto;display:flex;gap:6px;align-items:center}
+.ic{width:40px;height:40px;border-radius:var(--r-s);border:1px solid var(--line);background:var(--kerb);cursor:pointer;font-size:1rem}
+.ic.play{width:auto;padding:0 16px;background:var(--paper);color:var(--tarmac);border-color:var(--paper);font-weight:700}
+.ctrls select{height:40px;background:var(--tarmac);border:1px solid var(--line);border-radius:var(--r-s);padding:0 8px}
+
+.timeline{position:relative;margin:22px 0 4px}
+.timeline input[type=range]{width:100%;accent-color:var(--paper)}
+.marks{position:relative;height:30px}
+.mark{position:absolute;transform:translateX(-50%);top:0;font-size:1.05rem;cursor:pointer;background:none;border:0;padding:0;line-height:1}
+.ticks{position:relative;height:16px;font-size:.72rem;color:var(--faint)}
+.ticks span{position:absolute;transform:translateX(-50%)}
+
+.alert{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:16px;padding:14px 16px;border-radius:var(--r-m);background:#3a2f0b;border:1px solid var(--yellow)}
+.alert.RED{background:#3b1210;border-color:var(--red)}
+.alert b{font-size:1.1rem}
+
+/* tower + your drivers */
+.livegrid{display:grid;grid-template-columns:minmax(340px,1fr) minmax(0,1.3fr);gap:22px;margin-top:20px}
+@media(max-width:1000px){.livegrid{grid-template-columns:1fr}}
+.tower{width:100%;border-collapse:collapse;font-size:.92rem}
+.tower td,.tower th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+.tower th{font-weight:600;color:var(--dim);font-size:.8rem}
+.tower tr.mine{background:#222b38}
+.tower .bar{width:4px;padding:0}
+.tower .num{text-align:right}
+.tyre{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px;border:2px solid currentColor}
+.tyre.SOFT{color:var(--soft)}.tyre.MEDIUM{color:var(--medium)}.tyre.HARD{color:var(--hard)}.tyre.INTERMEDIATE{color:var(--inter)}.tyre.WET{color:var(--wet)}
+.pitnow{color:var(--yellow);font-weight:700}
+.cars{display:grid;gap:14px}
+.car{border:1px solid var(--line);border-left:6px solid var(--dim);border-radius:var(--r-m);padding:14px 16px;background:var(--tarmac)}
+.car .head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.car .pos{font-size:1.8rem;font-weight:700;line-height:1}
+.car .nm{font-size:1.15rem;font-weight:600}
+.car dl{display:grid;grid-template-columns:150px 1fr;gap:2px 12px;margin:10px 0 12px;font-size:.95rem}
+.car dt{color:var(--dim)}.car dd{margin:0}
+.btn{height:42px;padding:0 18px;border-radius:var(--r-s);border:1px solid var(--line);background:var(--kerb);font-weight:600;cursor:pointer}
+.btn.primary{background:var(--paper);color:var(--tarmac);border-color:var(--paper)}
+.btn.send{background:var(--green);border-color:var(--green);color:#fff}
+.btn:disabled{opacity:.4;cursor:default}
+.ask{width:100%;height:40px;background:var(--tarmac);border:1px solid var(--line);border-radius:var(--r-s);padding:0 12px;margin-bottom:12px}
+
+/* the call */
+.callhead{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 18px}
+.verdict{font-size:2.2rem;font-weight:700;line-height:1.1;margin:0}
+.state{color:var(--dim);margin:6px 0 0}
+.status{margin-left:auto;font-weight:600;font-size:.95rem;padding:4px 10px;border-radius:999px;background:var(--kerb)}
+.status.wait{color:var(--yellow)}.status.done{color:#5fd08a}.status.no{color:#ff7a70}
+.empty{padding:26px 0;color:var(--dim);font-size:1.05rem}
+.strip{margin:20px 0 6px}
+.lane{display:grid;grid-template-columns:120px 1fr 220px;gap:12px;align-items:center;margin:8px 0}
+.lane .lbl{font-size:.9rem;color:var(--dim)}
+.lane .note{font-size:.85rem;color:var(--dim);line-height:1.3}
+.track{position:relative;height:30px;background:var(--tarmac);border-radius:var(--r-s);overflow:hidden}
+.lane.try .track{height:16px;opacity:.55}.lane.try.ok .track{opacity:1}
+.seg{position:absolute;top:0;bottom:0;display:flex;align-items:center;padding-left:8px;font-size:.8rem;font-weight:700;white-space:nowrap;overflow:hidden;border-right:2px solid var(--tarmac)}
+.seg.SOFT{background:var(--soft);color:#fff}.seg.MEDIUM{background:var(--medium);color:#1a1a1a}.seg.HARD{background:var(--hard);color:#1a1a1a}
+.seg.INTERMEDIATE{background:var(--inter);color:#fff}.seg.WET{background:var(--wet);color:#fff}.seg.past{background:#3a4350;color:var(--dim)}
+.now{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--paper)}
+.scale{position:relative;height:18px;margin-left:132px;margin-right:232px;font-size:.75rem;color:var(--faint)}
+.scale span{position:absolute;transform:translateX(-50%)}
+@media(max-width:700px){.lane{grid-template-columns:70px 1fr}.lane .note{grid-column:1/-1}.scale{margin-right:0;margin-left:82px}}
+.brief{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:18px}
+.brief p{margin:0;max-width:70ch}
+.risk{border-left:3px solid var(--yellow);padding-left:14px}
+@media(max-width:800px){.brief{grid-template-columns:1fr}}
+.src{display:inline-block;font-size:.8rem;padding:0 8px;margin:2px 2px 0 0;border-radius:999px;background:var(--kerb);color:var(--dim);white-space:nowrap}
+.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
+.actions input{height:42px;min-width:220px;flex:1;max-width:340px;background:var(--tarmac);border:1px solid var(--line);border-radius:var(--r-s);padding:0 12px}
+.outcome{margin-top:12px;font-size:.95rem}
+
+.cols{display:grid;grid-template-columns:1.25fr 1fr;gap:28px}
+@media(max-width:1100px){.cols{grid-template-columns:1fr}}
+.steps{list-style:none;margin:0;padding:0;border-left:2px solid var(--line)}
+.steps li{position:relative;padding:0 0 14px 20px}
+.steps li::before{content:"";position:absolute;left:-6px;top:7px;width:10px;height:10px;border-radius:50%;background:var(--kerb);border:2px solid var(--dim)}
+.steps li.guard::before{background:var(--red);border-color:var(--red)}
+.steps li.verifier::before{border-color:var(--yellow)}
+.steps li.ok::before{background:var(--green);border-color:var(--green)}
+.steps .who{font-size:.8rem;color:var(--faint)}
+.steps .t{float:right;font-size:.8rem;color:var(--faint)}
+.steps li.guard .what{color:#ffb3ad}
+details summary{cursor:pointer;color:var(--faint);font-size:.8rem}
+details pre{white-space:pre-wrap;word-break:break-all;font-size:.75rem;color:var(--faint);margin:4px 0 0}
+.round{padding:10px 0;border-bottom:1px solid var(--line)}.round:last-child{border:0}
+.round q{quotes:none;color:var(--paper)}
+
+aside .box{background:var(--lane);border:1px solid var(--line);border-radius:var(--r-m);padding:16px 18px;margin-bottom:20px}
+aside label{display:block;font-size:.8rem;color:var(--dim);margin:10px 0 4px}
+aside input,aside select,aside textarea{width:100%;background:var(--tarmac);border:1px solid var(--line);border-radius:var(--r-s);padding:8px 10px}
+aside textarea{min-height:70px;resize:vertical}
+aside .btn{height:36px;margin-top:10px}
+.hist a{display:block;text-decoration:none;color:var(--paper);padding:8px 0;border-bottom:1px solid var(--line)}
+.hist a:hover{color:var(--link)}.hist small{display:block;color:var(--dim)}
+.notes div{padding:4px 0;color:var(--dim);font-size:.95rem}
+.signin{max-width:380px;margin:12vh auto;background:var(--lane);border:1px solid var(--line);border-radius:var(--r-m);padding:28px}
+.signin input{width:100%;height:42px;margin:6px 0 14px;background:var(--tarmac);border:1px solid var(--line);border-radius:var(--r-s);padding:0 12px}
+@media (prefers-reduced-motion:no-preference){.seg{transition:width .5s ease}.alert{animation:pop .3s ease}}
+@keyframes pop{from{transform:scale(.98);opacity:0}}
+.rclock{font-size:1.3rem;font-weight:700;padding:2px 10px;border-radius:var(--r-s);background:var(--tarmac);border:1px solid var(--line);min-width:96px;text-align:center}
+.rclock.live{border-color:#e8392f}.rclock.live::before{content:"● ";color:#e8392f}
+.callrow{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:var(--r-s);background:var(--kerb)}
+.hotrow{outline:1px solid var(--green)}.cd{font-weight:700;margin-left:6px}.cd.bad{color:#ff7a70}
+.dclock{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 16px;margin:-4px 0 16px;padding:10px 14px;border-radius:var(--r-m);background:var(--kerb)}
+.dclock b{font-size:1.6rem;font-variant-numeric:tabular-nums}
+.dclock.hot{background:#3b1210;outline:1px solid var(--red)}.dclock.gone{background:#2a1a1a;color:#ff9a92}
+</style>
+</head>
+<body>
+<div class="top"><div class="brand"><i aria-hidden="true"></i>Pit Wall</div><span class="dim" id="tagline">Race strategy calls you can check</span><span class="who" id="who"></span><a href="#" id="signout" hidden onclick="signOut();return false" style="margin-left:14px;font-size:.9rem">Sign out</a></div>
+
+<form class="signin" id="login" hidden onsubmit="doLogin();return false">
+  <h2>Sign in to your team's pit wall</h2>
+  <label for="lteam" class="dim">Team</label>
+  <select id="lteam" style="width:100%;height:42px;margin:6px 0 14px;background:var(--tarmac);border:1px solid var(--line);border-radius:var(--r-s);padding:0 10px"></select>
+  <label for="pw" class="dim">Password</label>
+  <input id="pw" type="password" autocomplete="current-password">
+  <button class="go" type="submit">Sign in</button>
+  <div id="loginErr" class="bad" style="margin-top:10px"></div>
+</form>
+
+<div id="app" hidden>
+<form class="setup" onsubmit="startRace();return false">
+  <label class="field"><span>Season</span><select id="year" onchange="loadRaces()"><option>2024</option><option>2023</option><option>2025</option></select></label>
+  <label class="field"><span>Race to run</span><select id="race" onchange="loadTeams()"></select></label>
+  <label class="field"><span>Your team</span><select id="team"></select></label>
+  <button class="go" id="startBtn" type="submit">Go to lights out</button>
+  <div class="err" id="setupErr" style="grid-column:1/-1"></div>
+</form>
+
+<div class="wrap">
+<main>
+  <section class="panel" id="live">
+    <div id="liveEmpty" class="empty">Pick a race and your team, then press <b>Go to lights out</b>. The race replays lap by lap as if it were live: the strategy agents only ever see what has happened so far.</div>
+    <div id="liveOn" hidden>
+      <div class="clock">
+        <div class="lapno" id="lapno">Lap 1 <small>of 57</small></div>
+        <span class="flag GREEN" id="flag">Green flag</span>
+        <span class="dim" style="font-size:.85rem">Race time</span><span class="rclock" id="rclock" title="Elapsed race time since lights out. Click to type a time and jump there." onclick="editClock()" style="cursor:text">0:00:00</span><input id="rclockIn" class="rclock" hidden placeholder="h:mm:ss" aria-label="Jump to race time" style="width:110px" onkeydown="if(event.key==='Enter')goClock(this.value);if(event.key==='Escape')this.hidden=true,$('rclock').hidden=false" onblur="this.hidden=true;$('rclock').hidden=false"><span class="dim" id="where"></span>
+        <div class="ctrls">
+          <button class="ic" type="button" onclick="step(-1)" aria-label="Back one lap">◀</button>
+          <button class="ic play" type="button" id="playBtn" onclick="togglePlay()">Play</button>
+          <button class="ic" type="button" onclick="step(1)" aria-label="Forward one lap">▶</button>
+          <button class="ic" type="button" onclick="endRace()" title="End this race" aria-label="End race" style="width:auto;padding:0 12px">End race</button>
+          <select id="speed" aria-label="Replay speed" onchange="saveLive()"><option value="0" selected>Real time</option><option value="8000">1 lap / 8 s</option><option value="4000">1 lap / 4 s</option><option value="2500">1 lap / 2.5 s</option><option value="1500">1 lap / 1.5 s</option></select>
+          <select id="dspeed" aria-label="Clock while a call is pending" title="How fast the race runs while a call is pending"><option value="1" selected>Decisions: real time</option><option value="2">Decisions: 2×</option><option value="4">Decisions: 4×</option></select>
+        </div>
+      </div>
+      <div class="timeline">
+        <input type="range" id="slider" min="1" max="57" value="1" step="any" aria-label="Race lap" onchange="jump(Math.round(+this.value))" oninput="L.drag=true;$('lapno').firstChild.textContent='Lap '+Math.round(this.value)+' '" onpointerup="L.drag=false">
+        <div class="marks" id="marks"></div>
+        <div class="ticks" id="ticks"></div>
+      </div>
+      <div id="alert"></div>
+      <div class="livegrid">
+        <div><h3>Running order</h3><table class="tower" id="tower"></table></div>
+        <div>
+          <h3>Your drivers</h3>
+          <input class="ask" id="q" placeholder="Anything specific for the strategist? (optional)" aria-label="Question for the strategist">
+          <div class="cars" id="cars"></div>
+          <div class="err" id="runErr"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" aria-live="polite">
+    <div id="dclock" class="dclock" hidden></div>
+    <div id="callBody"><div class="empty">When you ask for a call, the decision shows up here: the plan, every try the AI made and why the simulator accepted or rejected it.</div></div>
+    <div class="actions">
+      <button class="btn send" id="approve" onclick="approve()" disabled>Send to the race engineer</button>
+      <input id="rreason" placeholder="Why not? (helps the next call)" aria-label="Reason for rejecting">
+      <button class="btn" id="reject" onclick="reject()" disabled>Reject</button>
+      <button class="btn" id="debrief" onclick="debrief()" disabled>Check against the real race</button>
+    </div>
+    <div class="outcome" id="pubres"></div>
+  </section>
+
+  <div class="cols">
+    <section><h2>How it decided</h2><ol class="steps" id="trace"><li class="dim">Steps appear here live while the agents work.</li></ol></section>
+    <section><h2>What the rules agent found</h2><div id="rules" class="dim">Sources and search rounds appear here.</div></section>
+  </div>
+</main>
+
+<aside>
+  <div class="box"><h3>Your settings</h3><div id="mem" class="dim">Loading…</div>
+    <label for="risk">Risk style</label><select id="risk"><option value="balanced">Balanced</option><option value="aggressive">Aggressive</option><option value="conservative">Conservative</option></select>
+    <button class="btn" onclick="saveProfile()">Save</button>
+  </div>
+  <div class="box"><h3 style="display:flex;justify-content:space-between">Recent calls <a href="#" style="font-size:.85rem;font-weight:400" onclick="clearRuns();return false">Clear</a></h3><div class="hist" id="runs"></div></div>
+  <div class="box"><h3>Team notes</h3>
+    <div class="notes" id="notes"></div>
+    <label for="ntitle">Title</label><input id="ntitle" maxlength="80">
+    <label for="ntext">Note</label><textarea id="ntext" maxlength="1500"></textarea>
+    <button class="btn" onclick="addNote()">Add note</button>
+    <p class="faint" style="font-size:.8rem;margin:8px 0 0">Notes are treated as unverified: they never become rules.</p>
+  </div>
+</aside>
+</div>
+</div>
+
+<script>
+let RUN=null,POLL=null,LASTTR="";
+const L={lapStart:Date.now(),sk:null,team:"",lap:1,total:57,playing:false,timer:null,events:new Map(),presets:{},busy:false,last:null,seenAlert:new Set()};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const CMP={SOFT:"Softs",MEDIUM:"Mediums",HARD:"Hards",INTERMEDIATE:"Inters",WET:"Wets"};
+const cmp=c=>CMP[c]||c||"?";
+const title=s=>String(s||"").replace(/\b([A-Z])([A-Z]+)\b/g,(m,a,b)=>a+b.toLowerCase());
+const FLAG={GREEN:"Green flag",SC:"🚗 Safety car",VSC:"🐢 Virtual safety car",RED:"🔴 Red flag"};
+const STATUS={missed_window:["Window missed","no"],queued:["Queued","wait"],running:["Working…","wait"],awaiting_approval:["Waiting for your approval","wait"],published:["Sent to Telegram","done"],approved:["Approved","done"],rejected:["Rejected","no"],error:["Failed","no"],blocked:["Blocked by a guardrail","no"]};
+const AGENT={memory:"Memory",strategist:"Strategist",telemetry:"Telemetry agent",rules:"Rules agent",guard:"Guardrail",verifier:"Verifier"};
+const stopsTxt=st=>(st&&st.length)?st.map(x=>`lap ${x.pit_lap} for ${cmp(x.compound)}`).join(", then "):"no more stops";
+const callTxt=st=>(!st||!st.length)?"Stay out to the finish":"Box on "+st.map(x=>`lap ${x.pit_lap} for ${cmp(x.compound)}`).join(", then ");
+function when(id){const m=/^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})/.exec(id||"");if(!m)return "";return new Date(Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5])).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}
+function citeName(c){if(c.startsWith("KB:")){const[f,sec]=c.slice(3).split("#");const book={tyre_rules:"Tyre rules",strategy_principles:"Strategy guide",circuits_2024:"Circuit notes"}[f]||f;return sec?`${book}: ${sec.replace(/-/g," ")}`:book}
+  if(c.startsWith("RC-"))return "Race control";if(c.startsWith("WX"))return "Weather";if(c.startsWith("TEL"))return "Telemetry";if(c.startsWith("NOTE:"))return "Team note";return c}
+const CITE=/\[((?:KB:|NOTE:|RC-|WX-|TEL-)[^\]]{0,80})\]/g;
+function cleanText(t){return esc(t).replace(CITE,"").replace(/\[(?:given data|source:[^\]]*|Final verified plan)\]/gi,"").replace(/\s+([.,;])/g,"$1").trim()}
+function sections(brief){const out={};const re=/\*\*([^*]+?)\*\*:?/g;let m,last=null,idx=0;const parts=[];
+  while((m=re.exec(brief))){if(last)parts.push([last,brief.slice(idx,m.index)]);last=m[1].replace(/:$/,"").trim().toLowerCase();idx=re.lastIndex}
+  if(last)parts.push([last,brief.slice(idx)]);for(const[k,v]of parts){const key=k.includes("why")?"why":k.includes("risk")?"risk":k.includes("call")?"call":k;out[key]=(out[key]?out[key]+" ":"")+v.trim()}
+  if(!parts.length)out.why=brief;return out}
+const cites=b=>[...new Set([...b.matchAll(CITE)].map(m=>citeName(m[1])))];
+
+async function api(path,opts={}){const r=await fetch(path,{credentials:"same-origin",headers:{"Content-Type":"application/json"},...opts});
+  let j={};try{j=await r.json()}catch(e){}if(r.status===401){showLogin();throw new Error("Please sign in again.")}
+  if(!r.ok){throw new Error(j.blocked?guardMsg(j):(j.detail||`Request failed (${r.status})`))}return j}
+function guardMsg(j){const m={team_scope:"Blocked: that belongs to another team. Your pit wall can only act on your own two cars.",prompt_injection_input:"Blocked: that question tries to give the AI orders (prompt injection). Ask about strategy instead.",rate_limit:"Too many calls this hour. Try again later.",approval_gate:"Blocked: nothing can be sent without your approval of this exact brief.",recipient_allowlist:"Blocked: that Telegram chat is not on the allow list."};return m[j.guard]||`Blocked by the ${j.guard} guardrail: ${j.detail}`}
+async function showLogin(){$("login").hidden=false;$("app").hidden=true;$("signout").hidden=true;
+  try{const j=await (await fetch("/api/teams")).json();$("lteam").innerHTML=j.teams.map(t=>`<option>${esc(t)}</option>`).join("")+'<option value="">Race control (admin)</option>';
+    const last=localStorage.getItem("pw_team");if(last!==null)$("lteam").value=last}catch(e){}}
+async function doLogin(){try{const team=$("lteam").value;await api("/api/login",{method:"POST",body:JSON.stringify(team?{password:$("pw").value,team}:{password:$("pw").value})});
+  try{localStorage.setItem("pw_team",team)}catch(e){}$("pw").value="";$("login").hidden=true;boot()}catch(e){$("loginErr").textContent=e.message}}
+async function signOut(){pause();await fetch("/api/logout",{method:"POST"});location.reload()}
+let PROFILE={};
+async function boot(){try{await loadMem()}catch(e){return}$("app").hidden=false;await loadRaces();loadRuns();loadNotes();
+  const r=PROFILE.live;if(r&&r.session_key){try{$("year").value=String(r.year);await loadRaces();$("race").value=String(r.session_key);await loadTeams();
+    if(r.speed!=null)$("speed").value=String(r.speed);
+    // the race kept running while nobody was looking: pick it up where it is now, not where it was left
+    const t=(r.race_time||0)+(r.playing&&r.saved_at?Math.max(0,Date.now()-r.saved_at)/1000*(r.rate||1):0);
+    L.restoring=true;await startRace(r.lap,true);await goTime(t,r.playing)}catch(e){}finally{L.restoring=false;saveLive()}}}
+async function loadRaces(){const j=await api(`/api/races?year=${$("year").value}`);$("race").innerHTML=j.races.map(r=>`<option value="${r.session_key}">${esc(r.circuit)}, ${esc(r.country)} (${esc(r.date)})</option>`).join("");loadTeams()}
+async function loadTeams(){const j=await api(`/api/drivers?session_key=${$("race").value}`);const teams=[...new Set(j.drivers.map(d=>d.team).filter(Boolean))].sort();
+  if(PROFILE.team_locked){$("team").innerHTML=`<option>${esc(PROFILE.team)}</option>`;$("team").disabled=true;
+    $("team").closest("label").hidden=true;document.querySelector(".setup").style.gridTemplateColumns="90px minmax(240px,1fr) auto";
+    if(!teams.includes(PROFILE.team))$("setupErr").textContent=`${PROFILE.team} did not race in this event. Pick another race.`;else $("setupErr").textContent="";return}
+  $("team").disabled=false;$("team").innerHTML=teams.map(t=>`<option ${t===PROFILE.team?"selected":""}>${esc(t)}</option>`).join("")}
+async function loadMem(){const j=await api("/api/memory");const p=j.profile;PROFILE=p;$("risk").value=p.risk||"balanced";$("who").textContent=p.team_locked?`${p.team} pit wall`:"Race control (admin)";$("signout").hidden=false;
+  const cal=j.calibration.map(c=>{const pc=Math.round((c.deg_mult-1)*100);return `<div>${esc(c.id)}: tyres wear ${pc>=0?"+":""}${pc}% vs model</div>`}).join("");
+  const pr=j.predictions.slice(0,3).map(x=>`<div>${esc(x.circuit)}, ${esc(title(x.driver))}: ${x.predicted_pit?`called lap ${esc(x.predicted_pit)}`:"called no more stops"}, ${x.actual_pit?`real stop lap ${esc(x.actual_pit)}`:"no real stop after that"}</div>`).join("");
+  $("mem").innerHTML=`<div>${p.rejections.length} rejected calls remembered.</div>${cal?`<h3 style="margin:12px 0 4px">Learned from debriefs</h3>${cal}`:""}${pr?`<h3 style="margin:12px 0 4px">Past calls graded</h3>${pr}`:""}`}
+async function saveProfile(){await api("/api/profile",{method:"POST",body:JSON.stringify({risk:$("risk").value})});loadMem()}
+async function addNote(){try{await api("/api/notes",{method:"POST",body:JSON.stringify({title:$("ntitle").value,text:$("ntext").value})});$("ntitle").value="";$("ntext").value="";loadNotes()}catch(e){alert(e.message)}}
+async function loadNotes(){const j=await api("/api/notes");$("notes").innerHTML=j.notes.slice(0,6).map(n=>`<div>${esc(n.title)}</div>`).join("")||"No notes yet."}
+async function loadRuns(){const j=await api("/api/runs");
+  const runs=j.runs.filter(r=>!(L.sk&&r.request&&r.request.session_key===L.sk&&r.request.lap>L.lap));
+  $("runs").innerHTML=runs.slice(0,12).map(r=>{const s=STATUS[r.status]||[r.status];const lap=r.request&&r.request.lap;return `<a href="#" onclick="openRun('${esc(r.id)}');return false">${r.circuit?`${esc(r.circuit)}, ${esc(title(r.driver||""))}`:"New call"}${lap?`, lap ${lap}`:""}<small>${esc(when(r.id))} · ${esc(s[0])}</small></a>`}).join("")||'<span class="dim">No calls yet.</span>'}
+
+async function clearRuns(){await api("/api/runs/clear",{method:"POST"});loadRuns()}
+/* ---------------- live race replay ---------------- */
+// L.plans[driver]  the plan the team is running (starting plan, then the last call sent to the race engineer)
+// L.quick[driver]  the instant simulator check at this lap (no language model)
+// L.dec[runId]     full agent calls in flight or waiting for approval, with their decision clocks
+Object.assign(L,{plans:{},quick:{},dec:{},runInfo:{},cool:{},realStops:{},replan:{},real:{}});
+const PRIORITY=["RED","SC","VSC","RAIN","YELLOW"];
+const TRIGGER={SC:"safety car",VSC:"virtual safety car",RED:"red flag",RAIN:"rain",YELLOW:"double yellow"};
+async function startRace(resumeLap,quiet){$("setupErr").textContent="";$("startBtn").disabled=true;
+  try{L.sk=+$("race").value;L.team=$("team").value;L.events=new Map();L.presets={};L.seenAlert=new Set();L.plans={};L.quick={};L.dec={};L.runInfo={};L.cool={};L.realStops={};L.replan={};L.real={};pause();
+    if(!PROFILE.team_locked)api("/api/profile",{method:"POST",body:JSON.stringify({team:L.team})}).then(loadMem).catch(()=>{});
+    $("liveEmpty").hidden=true;$("liveOn").hidden=false;$("alert").innerHTML="";await setLap(1);
+    if(resumeLap>1){L.seenAlert=new Set(Array.from({length:resumeLap},(_,i)=>i+1));await setLap(resumeLap)}
+    if(!quiet)saveLive();
+    for(const c of (L.last.your_drivers||[]))api(`/api/live/preset?session_key=${L.sk}&driver=${c.driver}`).then(p=>{L.presets[c.driver]=p;L.plans[c.driver]={stops:p.stops,from:"Starting plan"};renderCars()}).catch(()=>{L.presets[c.driver]={error:true};renderCars()});
+  }catch(e){$("setupErr").textContent=e.message}finally{$("startBtn").disabled=false}}
+async function setLap(n){n=Math.max(1,Math.min(n,L.total||n));if(L.busy)return;L.busy=true;
+  try{const s=await api(`/api/live/state?session_key=${L.sk}&lap=${n}&team=${encodeURIComponent(L.team)}`);const back=s.lap<L.lap||Math.abs(s.lap-L.lap)>1;L.last=s;L.lap=s.lap;L.total=s.total_laps;L.maxLap=Math.max(L.maxLap||0,back?0:s.lap);L.lapStart=Date.now();L.pausedIn=0;
+    if(back)rewind(s.lap);
+    const fresh=[];for(const e of s.events){const k=`${e.lap}|${e.kind}|${e.text}`;if(!L.events.has(k)&&e.lap===s.lap)fresh.push(e);L.events.set(k,e)}
+    renderLive(s);
+    if(L.savedLap!==s.lap&&!L.restoring){L.savedLap=s.lap;saveLive();loadRuns()}
+    const trig=fresh.filter(e=>TRIGGER[e.kind]).sort((a,b)=>PRIORITY.indexOf(a.kind)-PRIORITY.indexOf(b.kind));
+    if(trig.length&&!L.seenAlert.has(s.lap)){L.seenAlert.add(s.lap);showAlert(trig[0],s)}
+    if(L.playing||trig.length)watch(s,trig);
+    if(s.lap>=s.total_laps){pause();saveLive()}}
+  catch(e){pause();$("setupErr").textContent=e.message}finally{L.busy=false}}
+/* Every lap: an instant simulator check for each of your drivers. Something happened, or the plan is no
+   longer the best by a clear margin: the full agent call starts by itself, no button needed. */
+async function watch(s,trig){if(s.lap<4||s.lap>=s.total_laps-1)return;
+  for(const r of s.tower)if(r.mine){const was=L.realStops[r.driver]||0;if(r.stops>was){L.realStops[r.driver]=r.stops;
+    if(was>0||r.stops>0){const pe=(s.events||[]).filter(e=>e.kind==="PIT"&&e.text.startsWith(r.code+" ")).map(e=>e.lap);
+      const realLap=pe.length?Math.max(...pe):s.lap-1,plan=L.plans[r.driver];
+      for(const k of Object.keys(L.dec))if(L.dec[k].driver===r.driver)delete L.dec[k];
+      const first=plan&&plan.stops&&plan.stops[0];
+      if(plan&&plan.sent&&first&&Math.abs(first.pit_lap-realLap)<=1){   // our sent call and the real team agree
+        L.real[r.driver]=`<span class="good">✓ Your call matched: ${esc(r.code)} really boxed on lap ${realLap} for ${cmp(r.compound)}</span>`;
+        L.plans[r.driver]={stops:plan.stops.slice(1),from:plan.from,sent:true}}
+      else{L.real[r.driver]=`${esc(r.code)} really boxed on lap ${realLap} for ${cmp(r.compound)}${plan&&plan.sent?" (your call said "+esc(callTxt(plan.stops).replace("Box on","lap ").replace("lap  lap","lap"))+")":""}`;
+        L.plans[r.driver]=null;L.replan[r.driver]=realLap}}}}
+  for(const c of (s.your_drivers||[])){const d=c.driver;const plan=L.plans[d];
+    api("/api/live/quick",{method:"POST",body:JSON.stringify({session_key:L.sk,driver:d,lap:s.lap,current:plan?plan.stops:null})}).then(q=>{
+      if(q.lap!==L.lap)return;L.quick[d]=q;
+      if(!L.plans[d]&&L.replan[d]){L.plans[d]={stops:q.stops||[],from:`after the real stop on lap ${L.replan[d]}`};renderCars();return}
+      renderCars();
+      const why=trig.length?`${trig[0].emoji} ${TRIGGER[trig[0].kind]}`:q.current_valid===false?"plan no longer works":(q.gain_s>=4?`${q.gain_s}s faster plan found`:"");
+      const busy=Object.values(L.dec).some(x=>x.driver===d);const cooling=(L.cool[d]||0)>s.lap;
+      if(why&&!busy&&!cooling)askCall(d,why)}).catch(()=>{})}}
+function editClock(){const i=$("rclockIn");$("rclock").hidden=true;i.hidden=false;i.value=$("rclock").textContent;i.focus();i.select()}
+async function goClock(v){const p=String(v).trim().split(":").map(Number);if(p.some(isNaN)||!p.length)return;
+  const t=p.reduce((a,x)=>a*60+x,0);$("rclockIn").hidden=true;$("rclock").hidden=false;await goTime(t,true)}
+async function goTime(t,playAfter){
+  try{if(!L.clock||L.clock.sk!==L.sk){const j=await api(`/api/live/clock?session_key=${L.sk}`);L.clock={sk:L.sk,starts:j.lap_starts}}
+    let lap=1,start=0;for(const[n,st]of L.clock.starts){if(st<=t){lap=n;start=st}}
+    const was=L.seenAlert;pause();await setLap(lap);
+    const into=Math.max(0,t-start)*1000*(delay()/lapMs());
+    if(playAfter&&lap<L.total){L.pausedIn=into;play()}else{L.pausedIn=Math.min(into,delay()*0.999);saveLive()}
+    watch(L.last,[])}
+  catch(e){$("setupErr").textContent=e.message}}
+/* The race lives on the server, not in this tab: where it is, whether it is running and how fast.
+   Signing out, closing the tab or switching device does not stop it; only Pause or End race do. */
+function saveLive(){if(!L.sk||!L.last||L.restoring)return;const d=delay();
+  const rt=(L.last.race_time_s||0)+inLap()/1000*(lapMs()/d);
+  api("/api/live/resume",{method:"POST",body:JSON.stringify({year:+$("year").value,session_key:L.sk,lap:L.lap,race_time:Math.max(0,rt),
+    playing:!!L.playing,rate:Math.max(0.01,lapMs()/d),speed:$("speed").value,saved_at:Date.now()})}).catch(()=>{})}
+setInterval(()=>{if(L.playing)saveLive()},20000);
+async function endRace(){pause();L.sk=null;L.last=null;L.dec={};await api("/api/live/resume",{method:"DELETE"}).catch(()=>{});
+  $("liveOn").hidden=true;$("liveEmpty").hidden=false;$("alert").innerHTML=""}
+/* Jumping in time: anything from laps that have not happened yet is dropped (pending calls, alerts,
+   cooldowns), so the pit wall never acts on the future. */
+function rewind(lap){
+  if(lap<(L.maxLap||0)){L.realStops={};L.real={};L.replan={};
+    for(const[d,p]of Object.entries(L.presets))if(p&&!p.error)L.plans[d]={stops:p.stops,from:"Starting plan"};
+    // a call made later in this race has not happened yet: take it off the screen
+    const req=(CUR&&CUR.request)||{};
+    if(RUN&&req.session_key===L.sk&&req.lap>lap){clearInterval(POLL);RUN=null;CUR=null;LASTTR="";
+      $("callBody").innerHTML=`<div class="empty">Back at lap ${lap}. Calls from later in this race are hidden until the race gets there again.</div>`;
+      $("trace").innerHTML='<li class="dim">Steps appear here live while the agents work.</li>';$("rules").innerHTML="Sources and search rounds appear here.";
+      $("pubres").textContent="";["approve","reject","debrief"].forEach(id=>$(id).disabled=true);$("dclock").hidden=true}
+    loadRuns()}
+  L.maxLap=lap;for(const k of Object.keys(L.dec))if(L.dec[k].askedLap>lap||L.dec[k].askedLap<lap-1)delete L.dec[k];
+  for(const l of [...L.seenAlert])if(l>lap)L.seenAlert.delete(l);for(const d of Object.keys(L.cool))L.cool[d]=0;L.quick={};
+  for(const[k,e]of [...L.events])if(e.lap>lap&&e.kind!=="START")L.events.delete(k);$("alert").innerHTML="";renderCars()}
+function step(d){pause();setLap(L.lap+d).then(()=>watch(L.last,[]))}
+function jump(n){const was=L.playing;pause();setLap(n).then(()=>{if(was)play();watch(L.last,[])})}
+function togglePlay(){L.playing?pause():play();saveLive()}
+function play(){if(L.lap>=L.total)return;L.playing=true;$("playBtn").textContent="Pause";L.lapStart=Date.now()-(L.pausedIn||0);L.pausedIn=0;tick()}
+function pause(){if(L.playing)L.pausedIn=Date.now()-L.lapStart;L.playing=false;clearTimeout(L.timer);if($("playBtn"))$("playBtn").textContent="Play"}
+const inLap=()=>L.playing?Date.now()-L.lapStart:(L.pausedIn||0);   // time spent in this lap, frozen while paused
+function lapMs(){const lead=L.last&&L.last.tower&&L.last.tower[0];const t=lead&&lead.last_lap?lead.last_lap:90;return Math.max(60,Math.min(200,t))*1000}
+const pending=()=>Object.keys(L.dec).length>0;
+function delay(){return pending()?lapMs()/(+$("dspeed").value||1):(+$("speed").value||lapMs())}
+function fmtLap(t){if(!t)return "";const m=Math.floor(t/60),s=(t-60*m).toFixed(3);return `${m}:${s.padStart(6,"0")}`}
+function fmtRace(t){t=Math.max(0,Math.floor(t));return `${Math.floor(t/3600)}:${String(Math.floor(t/60)%60).padStart(2,"0")}:${String(t%60).padStart(2,"0")}`}
+function fmtT(ms){ms=Math.max(0,ms);const t=Math.ceil(ms/1000);return `${Math.floor(t/60)}:${String(t%60).padStart(2,"0")}`}
+// race clock and slider move continuously between lap updates
+setInterval(()=>{if(!L.last)return;const d=delay(),frac=Math.min(0.999,inLap()/d);
+  const rt=(L.last.race_time_s||0)+frac*lapMs()/1000;$("rclock").textContent=fmtRace(rt);$("rclock").className="rclock"+(L.playing?" live":"");
+  if(!L.drag)$("slider").value=Math.min(L.total,L.lap+frac);clockBox();updateCountdowns()},250);
+function tick(){if(!L.playing)return;if(inLap()>=delay()){setLap(L.lap+1).then(()=>{L.timer=setTimeout(tick,200)})}else{L.timer=setTimeout(tick,200)}}
+function showAlert(e,s){const cheap=s.pit_loss_now<s.pit_loss;
+  $("alert").innerHTML=`<div class="alert ${e.kind}"><b>${e.emoji} ${esc(e.text)} on lap ${e.lap}.</b><span>${cheap?`A stop now costs about ${s.pit_loss_now}s instead of ${s.pit_loss}s. `:""}The strategist is already on it for ${(s.your_drivers||[]).map(c=>esc(c.code)).join(" and ")}: instant check below, full call in about 20 s.</span></div>`}
+function renderLive(s){$("lapno").innerHTML=`Lap ${s.lap} <small>of ${s.total_laps}</small>`;
+  const f=$("flag");f.className="flag "+s.track_status;f.textContent=FLAG[s.track_status]||s.track_status;
+  $("where").textContent=`${s.circuit} ${s.year}`;$("tagline").textContent=`${L.team} pit wall · ${s.circuit} ${s.year}`;
+  const sl=$("slider");sl.max=s.total_laps;if(!L.drag)sl.value=s.lap;
+  const pct=l=>(100*(l-1)/Math.max(1,s.total_laps-1)).toFixed(2);
+  const byLap={};for(const e of L.events.values()){if(e.lap>s.lap&&e.kind!=="START")continue;(byLap[e.lap]=byLap[e.lap]||[]).push(e)}
+  $("marks").innerHTML=Object.entries(byLap).map(([lap,es])=>`<button type="button" class="mark" style="left:${pct(+lap)}%" title="Lap ${lap}: ${esc(es.map(e=>e.text).join(", "))}" onclick="jump(${lap})">${[...new Set(es.map(e=>e.emoji))].slice(0,2).join("")}</button>`).join("");
+  const ticks=[1,...Array.from({length:Math.floor(s.total_laps/10)},(_,k)=>(k+1)*10).filter(x=>x<s.total_laps-3),s.total_laps];
+  $("ticks").innerHTML=ticks.map(l=>`<span style="left:${pct(l)}%">${l}</span>`).join("");
+  $("tower").innerHTML=`<tr><th class="bar"></th><th>Pos</th><th>Driver</th><th class="num">Gap</th><th class="num">Int</th><th class="num">Last lap</th><th>Tyre</th><th class="num">Stops</th></tr>`+
+    s.tower.map(r=>`<tr class="${r.mine?"mine":""}" data-d="${r.driver}" data-p="${r.pos}"><td class="bar" style="background:#${esc(r.colour||"555")}"></td><td>${r.pos}</td><td><b>${esc(r.code)}</b>${r.pitted_this_lap?' <span class="pitnow">PIT</span>':""}${r.out?' <span class="faint">out</span>':""}</td>
+      <td class="num">${r.pos===1?"Leader":typeof r.gap==="number"?"+"+r.gap.toFixed(1):esc(r.gap)}</td><td class="num">${typeof r.interval==="number"?"+"+r.interval.toFixed(1):r.interval?esc(r.interval):""}</td>
+      <td class="num">${fmtLap(r.last_lap)}</td><td>${r.compound?`<span class="tyre ${r.compound}"></span>${r.tyre_age??""}`:""}</td><td class="num">${r.stops}</td></tr>`).join("");
+  renderCars()}
+/* gaps update every few seconds from OpenF1 intervals, up to the replay clock only */
+setInterval(async()=>{if(!L.playing||!L.last||L.gapBusy)return;L.gapBusy=true;
+  try{const t=(L.last.race_time_s||0)+inLap()/1000*(lapMs()/delay());const j=await api(`/api/live/gaps?session_key=${L.sk}&t=${t.toFixed(1)}`);
+    // Re-order the tower by the live gap (cars pit, overtake and get lapped mid lap), then recompute positions
+    // and intervals from that order so the columns always agree with each other.
+    const body=$("tower").querySelector("tbody")||$("tower");const rows=[...body.querySelectorAll("tr[data-d]")];
+    const key=tr=>{const g=j.gaps[tr.dataset.d];if(!g||g.gap==null)return [tr.dataset.p==="1"?0:1e6+(+tr.dataset.p)];
+      if(typeof g.gap==="number")return [g.gap];const m=/(\d+)/.exec(String(g.gap));return [1e5*(m?+m[1]:1)+(+tr.dataset.p)]};
+    rows.sort((a,b)=>key(a)[0]-key(b)[0]);let prev=null;
+    rows.forEach((tr,i)=>{body.appendChild(tr);const c=tr.querySelectorAll("td");const num=tr.querySelectorAll("td.num");
+      c[1].textContent=String(i+1);const k=key(tr)[0];
+      num[0].textContent=i===0?"Leader":k<1e5?"+"+k.toFixed(1):(j.gaps[tr.dataset.d]&&j.gaps[tr.dataset.d].gap?String(j.gaps[tr.dataset.d].gap):num[0].textContent);
+      num[1].textContent=i===0?"":(prev!=null&&k<1e5&&prev<1e5?"+"+(k-prev).toFixed(1):"");prev=k});
+    $("tower").dataset.live="1"}catch(e){}finally{L.gapBusy=false}},3000);
+function decFor(d){const id=Object.keys(L.dec).find(k=>L.dec[k].driver===d);return id?{id,...L.dec[id]}:null}
+function quickHtml(q,plan,call){if(!q)return '<span class="faint">checks every lap from lap 4</span>';if(!q.stops)return '<span class="faint">no legal plan found</span>';
+  const same=plan&&JSON.stringify(plan.stops)===JSON.stringify(q.stops);
+  const differs=call&&JSON.stringify(call)!==JSON.stringify(q.stops);
+  const bn=q.box_now;if(bn&&bn.recommend)return `<b>⚡ ${esc(callTxt(bn.stops))}</b> <span class="dim">(cheap stop under the ${esc((FLAG[q.track_status]||"").replace(/^\S+\s/,"").toLowerCase())}: ${bn.delta_s<=0?Math.abs(bn.delta_s)+"s faster":bn.delta_s+"s on race time, within your "+bn.tolerance_s+"s tolerance, and it keeps track position"})</span>`;
+  if(same||(q.gain_s!=null&&q.gain_s<1&&q.current_valid))return `<span class="good">✓ Current plan is the fastest on race time</span>${differs?`<br><span class="faint">The strategist still says ${esc(callTxt(call).replace("Box on","box on"))}. The simulator only counts race time; the strategist also weighs the cheap stop and track position.</span>`:""}`;
+  return `<b>⚡ ${esc(callTxt(q.stops))}</b>${q.gain_s!=null?` <span class="dim">(${q.current_valid===false?"current plan no longer legal":q.gain_s+"s faster than the current plan"})</span>`:""}`}
+function renderCars(){const s=L.last;if(!s)return;const ok=s.lap>=4&&s.lap<s.total_laps-1;
+  $("cars").innerHTML=(s.your_drivers||[]).map(c=>{const row=s.tower.find(r=>r.driver===c.driver)||{};const t=c.traffic;const plan=L.plans[c.driver];const dec=decFor(c.driver);
+    const planTxt=!plan?(L.presets[c.driver]&&L.presets[c.driver].error?'<span class="faint">unavailable</span>':'<span class="faint">working it out…</span>'):`${esc(callTxt(plan.stops))} <span class="faint">(${esc(plan.from)})</span>`;
+    const rejoin=!t?"—":`P${t.rejoin_position}${t.places_lost?` (loses ${t.places_lost})`:" (no places lost)"}${t.rejoin_behind_code?`, ${t.gap_to_car_ahead}s behind ${esc(t.rejoin_behind_code)}`:""}`;
+    let call="";if(dec){const info=L.runInfo[dec.id];const res=info&&info.result;
+      call=!res?`<div class="callrow"><span>🧠 Full call for ${esc(c.code)} running (${esc(dec.why)})…</span></div>`
+        :`<div class="callrow hotrow"><span><b>${esc(callTxt(res.plan.stops))}</b> · <span id="cd-${dec.id}" class="cd">${cdText(dec.id)}</span></span><button class="btn send" onclick="openRun('${dec.id}');document.querySelector('[aria-live=polite]').scrollIntoView({behavior:'smooth'})">Review and send</button></div>`}
+    return `<div class="car" style="border-left-color:#${esc(row.colour||"888")}"><div class="head"><span class="pos">P${row.pos||"?"}</span><span class="nm">${esc(title(c.name)||c.code)}</span>
+      <span class="dim">${row.compound?`<span class="tyre ${row.compound}"></span>${cmp(row.compound)}, ${row.tyre_age} laps old`:""}</span></div>
+      <dl><dt>Current plan</dt><dd>${planTxt}</dd>${L.real[c.driver]?`<dt>Real race</dt><dd>${L.real[c.driver]}</dd>`:""}<dt>Instant check</dt><dd>${quickHtml(L.quick[c.driver],plan,dec&&L.runInfo[dec.id]&&L.runInfo[dec.id].result?L.runInfo[dec.id].result.plan.stops:null)}</dd><dt>If you box now</dt><dd>${rejoin}</dd><dt>Stop costs now</dt><dd>${s.pit_loss_now}s${s.pit_loss_now<s.pit_loss?` <span class="good">(cheap: ${esc(FLAG[s.track_status])})</span>`:""}</dd></dl>
+      ${call||`<button class="btn" ${ok?"":"disabled"} onclick="askCall(${c.driver},'asked by you')">Ask for a full call now</button>`}</div>`}).join("")||'<div class="dim">No drivers for this team in this race.</div>'}
+async function askCall(driver,why){$("runErr").textContent="";
+  try{const j=await api("/api/runs",{method:"POST",body:JSON.stringify({session_key:L.sk,driver,lap:L.lap,question:$("q").value,live:true})});
+    const code=((L.last.your_drivers||[]).find(c=>c.driver===driver)||{}).code;
+    L.dec[j.run_id]={driver,code,askedLap:L.lap,why:why||"asked by you",missed:false};L.cool[driver]=L.lap+3;
+    if(!RUN||!L.dec[RUN])openRun(j.run_id);renderCars();loadRuns()}
+  catch(e){$("runErr").textContent=e.message}}
+/* poll the calls in flight, run their decision clocks, and expire the ones whose pit window has passed */
+setInterval(async()=>{for(const id of Object.keys(L.dec)){try{const r=await api(`/api/runs/${id}`);L.runInfo[id]=r;
+    if(r.status!=="queued"&&r.status!=="running"&&r.status!=="awaiting_approval"){delete L.dec[id];continue}
+    const res=r.result;const wl=res&&res.plan.stops.length?res.plan.stops[0].pit_lap:null;
+    if(r.status==="awaiting_approval"&&wl!=null&&L.lap>wl&&!L.dec[id].missed){L.dec[id].missed=true;
+      await api(`/api/runs/${id}/expire`,{method:"POST",body:JSON.stringify({now_lap:L.lap})});delete L.dec[id];if(id===RUN)render();loadRuns()}}
+    catch(e){}}renderCars()},2000);
+function leftMs(id){const r=L.runInfo[id];const res=r&&r.result;if(!res||!res.plan.stops.length)return null;const per=lapMs()/(+$("dspeed").value||1);
+  return (res.plan.stops[0].pit_lap+1-L.lap)*per-inLap()}
+function cdText(id){const ms=leftMs(id);return ms==null?"no pit window: send when ready":`${fmtT(ms)} to send`}
+function updateCountdowns(){for(const id of Object.keys(L.dec)){const el=$("cd-"+id);if(!el)continue;const ms=leftMs(id);
+  el.textContent=ms==null?"no pit window: send when ready":`${fmtT(ms)} to send`;el.className="cd"+(ms!=null&&ms<30000?" bad":"")}}
+let CUR=null;
+function clockBox(){const box=$("dclock");const d=RUN&&L.dec[RUN];if(!d){box.hidden=true;return}box.hidden=false;
+  const f=+$("dspeed").value||1;const r=L.runInfo[RUN]||CUR;const res=r&&r.result;
+  if(!res){box.className="dclock";box.innerHTML=`<span>Agents working on ${esc(d.code)} (${esc(d.why)}). The race does not wait: lap ${L.lap}, ${f===1?"real time":f+"× real time"}.</span>`;return}
+  const stops=res.plan.stops;if(!stops.length){box.className="dclock";box.innerHTML=`<span>Call is to stay out: no pit window to hit. Send it when ready.</span>`;return}
+  const wl=stops[0].pit_lap,left=leftMs(RUN);
+  box.className="dclock"+(left<30000?" hot":"");box.innerHTML=`<b>${fmtT(left)}</b><span>to send: ${esc(d.code)} must box at the end of lap ${wl}. Now: lap ${L.lap}.</span>`}
+
+/* ---------------- a strategy call ---------------- */
+function openRun(id){RUN=id;CUR=null;LASTTR="";clearInterval(POLL);$("pubres").textContent="";$("callBody").innerHTML=`<div class="empty">Working on it…</div>`;$("rules").innerHTML='<span class="dim">Researching…</span>';render();POLL=setInterval(render,1500)}
+function describe(e,n){const d=e.detail||{};switch(e.event){
+ case "profile_loaded":return `Loaded your settings: ${d.risk||"balanced"} risk, ${d.past_rejections||0} past rejections.`;
+ case "calibration_applied":return `Used what it learned at ${d.circuit} from earlier debriefs.`;
+ case "a2a_call":return d.to==="telemetry"?"Asked the telemetry agent for the race situation, up to this lap only.":"Asked the rules agent to research the rules and notes.";
+ case "race_state":{const life=d.tyre_life||{};return `Read the race up to this lap: on ${cmp(d.compound)} that are ${d.tyre_age} laps old, a stop costs ${d.pit_loss}s. Expected tyre life: ${Object.entries(life).map(([k,v])=>`${cmp(k)} ${v} laps`).join(", ")}.`}
+ case "world_mismatch":return `Noticed the tyres are wearing faster than the model expected, so it adjusted the model.`;
+ case "research":return `Rules agent finished after ${d.rounds} search rounds.`;
+ case "quarantined_source":return `Blocked ${n>1?n+" attempts by team notes":"a team note"} trying to give the AI orders. ${n>1?"They were":"It was"} never shown to the model.`;
+ case "user_notes_demoted":return `Treated claims from team notes as unverified: they cannot become rules or sources.`;
+ case "plan_rejected":return `Try ${d.iteration} rejected (${stopsTxt(d.stops)}): ${(d.issues||[]).join("; ")}.`;
+ case "plan_accepted":return `Try ${d.iteration} accepted: ${stopsTxt(d.stops)}, within ${d.gap_s}s of the best plan.`;
+ case "plan_unparseable":return `Try ${d.iteration} came back unreadable, so it asked again.`;
+ case "fallback_to_verified_plan":return `No AI try passed, so it used the simulator's best plan: ${stopsTxt(d.stops)}.`;
+ case "brief_plan_mismatch":return `The written brief disagreed with the checked plan, so it ${d.action==="regenerating"?"rewrote it":"replaced it with a safe template"}.`;
+ case "output_filter":return `Cleaned the brief before showing it: ${d.note||""}`;
+ case "awaiting_human_approval":return `Done: ${d.llm_calls} AI calls, ${Number(d.tokens||0).toLocaleString()} tokens. Nothing is sent until you approve.`;
+ case "blocked":return guardMsg(d);
+ case "error":return `Something failed: ${d.error}`;
+ default:return e.event.replace(/_/g," ")}}
+function stepsHtml(tr){const out=[];for(const e of tr){const last=out[out.length-1];if(last&&last.e.event===e.event&&e.event==="quarantined_source"){last.n++;continue}out.push({e,n:1})}
+  return out.map(({e,n})=>{const cls=e.agent==="guard"?"guard":e.event==="plan_accepted"||e.event==="awaiting_human_approval"?"ok":e.agent==="verifier"?"verifier":"";
+    return `<li class="${cls}"><span class="t">${e.t}s</span><div class="who">${esc(AGENT[e.agent]||e.agent)}</div><div class="what">${esc(describe(e,n))}</div><details><summary>Raw data</summary><pre>${esc(JSON.stringify(e.detail,null,1)).slice(0,900)}</pre></details></li>`}).join("")}
+function segs(stops,startLap,startCmp,total){const out=[];let a=startLap,c=startCmp;for(const s of stops){out.push([a,s.pit_lap,c]);a=s.pit_lap;c=s.compound}out.push([a,total,c]);return out.filter(x=>x[1]>x[0])}
+function laneHtml(label,cls,stops,st,note){const T=st.total_laps,start=Math.max(0,st.current_lap-st.tyre_age);const pct=l=>(100*l/T).toFixed(2);
+  let h=start>0?`<div class="seg past" style="left:0;width:${pct(start)}%">earlier stints</div>`:"";
+  for(const[a,b,c]of segs(stops,start,st.compound,T)){h+=`<div class="seg ${c}" style="left:${pct(a)}%;width:${pct(b-a)}%" title="${cmp(c)} laps ${a} to ${b}">${b-a>4?cmp(c):""}</div>`}
+  h+=`<div class="now" style="left:${pct(st.current_lap)}%" title="Now: lap ${st.current_lap}"></div>`;
+  return `<div class="lane ${cls}"><div class="lbl">${label}</div><div class="track">${h}</div><div class="note">${note||""}</div></div>`}
+function stripHtml(res){const st=res.state,T=st.total_laps;let h=`<div class="strip" role="img" aria-label="${esc(callTxt(res.plan.stops))}">`;
+  h+=laneHtml("The call","",res.plan.stops,st,`Now: lap ${st.current_lap} of ${T}`);
+  for(const i of res.iterations){const ok=i.verdict==="accepted";h+=laneHtml(`AI try ${i.iteration}`,`try ${ok?"ok":""}`,i.plan.stops,st,ok?`<span class="good">Passed the simulator check</span>`:`<span class="bad">Rejected:</span> ${esc((i.issues||[])[0]||"")}`)}
+  if(res.best_found&&res.best_found[0])h+=laneHtml("Simulator best","try",res.best_found[0].stops,st,"Fastest plan by exhaustive search");
+  const ticks=[1,...Array.from({length:Math.floor(T/10)},(_,k)=>(k+1)*10).filter(x=>x<T-3),T];
+  h+=`<div class="scale">${ticks.map(l=>`<span style="left:${(100*l/T).toFixed(2)}%">${l}</span>`).join("")}</div></div>`;return h}
+function liveLine(st){const t=st.traffic;let s="";if(st.track_status&&st.track_status!=="GREEN")s+=`${FLAG[st.track_status]}: a stop costs ${st.pit_loss_now}s instead of ${st.pit_loss}s. `;
+  if(t)s+=`Running P${t.position}; boxing now rejoins about P${t.rejoin_position}.`;return s}
+async function render(){if(!RUN)return;let r;try{r=await api(`/api/runs/${RUN}`)}catch(e){$("callBody").innerHTML=`<div class="empty bad">${esc(e.message)}</div>`;clearInterval(POLL);return}
+  CUR=r;const s=STATUS[r.status]||[r.status,""];const res=r.result;
+  const tr=stepsHtml(r.trace||[]);if(tr&&tr!==LASTTR){$("trace").innerHTML=tr;LASTTR=tr}
+  if(res){const st=res.state,sec=sections(res.brief||"");const src=cites(res.brief||"");
+    $("callBody").innerHTML=`<div class="callhead"><h2 class="verdict">${esc(callTxt(res.plan.stops))}</h2><span class="status ${s[1]}">${esc(s[0])}</span></div>
+      <p class="state">${esc(title(st.driver_name))}, ${esc(st.circuit)} ${esc(st.year)}. Lap ${(res.live&&res.live.view_lap)||st.current_lap} of ${st.total_laps} on ${cmp(st.compound)} that are ${st.tyre_age} laps old. ${esc(liveLine({...st,...(res.live||{})}))}</p>
+      ${stripHtml(res)}
+      <div class="brief"><div><h3>Why</h3><p>${cleanText(sec.why||"")}</p>${src.length?`<div style="margin-top:10px">${src.map(x=>`<span class="src">${esc(x)}</span>`).join("")}</div>`:""}</div>
+      <div class="risk"><h3>Main risk</h3><p>${cleanText(sec.risk||"Not stated.")}</p></div></div>
+      <p class="faint" style="margin:16px 0 0;font-size:.85rem">${res.usage.calls} AI calls, ${(res.usage.prompt_tokens+res.usage.completion_tokens).toLocaleString()} tokens, ${res.elapsed_s}s. ${res.plan.source==="simulator_fallback"?"No AI try passed, so the simulator's best plan is shown.":`AI try ${res.plan.source.replace("llm_iteration_","")} passed the check.`}</p>`;
+    const ru=res.rules;const facts=[...ru.constraints,...ru.considerations];
+    $("rules").innerHTML=`${facts.length?`<h3>Rules that apply</h3><ul style="margin:0 0 16px;padding-left:18px">${facts.map(c=>`<li>${esc(c.text)} <span class="src">${esc(citeName(c.cite))}</span></li>`).join("")}</ul>`:""}
+      <h3>Search rounds</h3>${ru.rounds.map(x=>`<div class="round"><div>Round ${x.round}: searched for <q>${esc(x.queries[0]||"")}</q>${x.queries.length>1?` and ${x.queries.length-1} more`:""}</div>
+      <div class="dim" style="font-size:.9rem">Found ${x.retrieved.length} documents${x.quarantined.length?`, <span class="bad">blocked ${new Set(x.quarantined).size} suspicious note${new Set(x.quarantined).size>1?"s":""}</span>`:""}. ${x.judge&&x.judge.sufficient?"Enough to answer.":"Not enough yet, so it searched again."}</div></div>`).join("")}`}
+  else if(r.status==="error"||r.status==="blocked"){$("callBody").innerHTML=`<div class="callhead"><h2 class="verdict">No call</h2><span class="status no">${esc(s[0])}</span></div><p class="state bad">${esc(r.error||"")}</p>`}
+  else{$("callBody").innerHTML=`<div class="callhead"><h2 class="verdict">Working on it…</h2><span class="status wait">${esc(s[0])}</span></div><p class="state">Follow the steps below as the agents work.</p>`}
+  const pending=r.status==="awaiting_approval";$("approve").disabled=!pending;
+  if(res&&r.status==="awaiting_approval"&&L.dec[RUN]&&res.plan.stops.length&&L.lap>res.plan.stops[0].pit_lap)$("approve").disabled=true;
+  if(res)$("approve").textContent=`Send to ${title(res.state.driver_name).split(" ").slice(-1)[0]}'s race engineer`;$("reject").disabled=!pending;$("debrief").disabled=!res;
+  if(r.approval)$("pubres").innerHTML=pubText(r.approval);
+  if(!["queued","running","awaiting_approval"].includes(r.status)){clearInterval(POLL);delete L.dec[RUN]}}
+function pubText(a){if(a.missed){const m=a.missed;const alt=m.best_now?callTxt(m.best_now).replace("Box on","box on"):"no legal plan left";
+  return `<span class="bad">Window missed: nothing was sent.</span> The call was to box at the end of lap ${m.window_lap}; it was still unapproved at lap ${m.now_lap}. Best option now: ${esc(alt)}. ${m.cost_s==null?"":m.cost_s>0.5?`That costs about <b>${m.cost_s}s</b> of race time versus making the window.`:"By the simulator, the window was not worth much: a later stop is about as fast."}
+   <button class="btn" style="margin-left:8px" onclick="askCall(${CUR&&CUR.result?CUR.result.state.driver:0})">Get a new call at lap ${L.lap}</button>`}
+  if(a.reason)return `<span class="bad">Rejected.</span> Reason saved to memory: “${esc(a.reason)}”`;const p=a.publish||{};
+  return p.published?`<span class="good">Sent to Telegram.</span> Approved by ${esc(a.by)}.`:`Approved by ${esc(a.by)}. ${p.reason?esc(p.reason):"Not sent."}`}
+async function approve(){$("approve").disabled=true;const d=L.dec[RUN];
+  try{const j=await api(`/api/runs/${RUN}/approve`,{method:"POST",body:JSON.stringify(L.lap?{now_lap:L.lap}:{})});
+    if(d&&j.ok!==false&&CUR&&CUR.result){L.plans[d.driver]={stops:CUR.result.plan.stops,from:`your call, sent at lap ${L.lap}`,sent:true};delete L.dec[RUN];renderCars()}render();loadRuns()}catch(e){$("pubres").innerHTML=`<span class="bad">${esc(e.message)}</span>`}}
+async function reject(){try{await api(`/api/runs/${RUN}/reject`,{method:"POST",body:JSON.stringify({reason:$("rreason").value})});if(L.dec[RUN]){L.cool[L.dec[RUN].driver]=L.lap+3;delete L.dec[RUN];renderCars()}$("rreason").value="";render();loadMem();loadRuns()}catch(e){$("pubres").innerHTML=`<span class="bad">${esc(e.message)}</span>`}}
+async function debrief(){$("pubres").textContent="Checking against what really happened…";try{const j=await api(`/api/runs/${RUN}/debrief`,{method:"POST"});const off=j.error_laps;const pc=Math.round((j.calibration.deg_mult-1)*100);
+  $("pubres").innerHTML=`Real stop: lap ${j.actual_pit_lap}. The call said lap ${j.predicted_pit_lap}, ${Math.abs(off)} laps ${off<0?"late":off>0?"early":"exact"}. Saved: tyre wear at this circuit is now set ${pc>=0?"+":""}${pc}% vs the model.`;loadMem()}catch(e){$("pubres").innerHTML=`<span class="bad">${esc(e.message)}</span>`}}
+boot();
+</script>
+</body>
+</html>

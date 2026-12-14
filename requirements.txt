@@ -1,0 +1,8 @@
+a2a-sdk[http-server]==1.4.1
+fastapi==0.166.0
+starlette==1.10.0
+uvicorn==0.56.0
+httpx==0.29.0
+openai==3.66.0
+pydantic==2.14.4
+google-cloud-firestore==2.34.2
